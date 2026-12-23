@@ -139,6 +139,77 @@ export default defineType({
       validation: (Rule) => Rule.required().integer().min(50),
     }),
     defineField({
+      name: "membershipTypes",
+      title: "Membership Types (Regular / Transfer Student)",
+      type: "object",
+      description:
+        "The membership-type question on Step 1 of the join form. Transfer students pay through the site like everyone else, but are NOT auto-added to the GroupMe — they're shown a pending screen asking them to email proof of their campus change, and a board member adds them by hand once verified.",
+      fields: [
+        {
+          name: "heading",
+          title: "Question Label",
+          type: "string",
+          initialValue: "Membership Type",
+        },
+        {
+          name: "regularLabel",
+          title: "Regular Member Option Label",
+          type: "string",
+          initialValue: "Regular Member",
+        },
+        {
+          name: "transferLabel",
+          title: "Transfer Student Option Label",
+          type: "string",
+          initialValue: "Transfer Student",
+        },
+        {
+          name: "transferNote",
+          title: "Transfer Student Note",
+          type: "text",
+          rows: 3,
+          description:
+            "Shown under the options on Step 1 once someone selects Transfer Student.",
+          initialValue:
+            "Verification required: after paying, you'll need to email a screenshot of your Penn State campus change confirmation email before we can add you to the GroupMe.",
+        },
+        {
+          name: "transferPriceCents",
+          title: "Transfer Student Price (in cents)",
+          type: "number",
+          description:
+            "Example: 3500 = $35.00. Leave blank to charge transfer students the regular Membership Price above.",
+          validation: (Rule) => Rule.integer().min(50),
+        },
+        {
+          name: "transferPendingTitle",
+          title: "Transfer — Pending Screen Title",
+          type: "string",
+          initialValue: "Request Pending Approval",
+        },
+        {
+          name: "transferPendingMessage",
+          title: "Transfer — Pending Screen Message",
+          type: "text",
+          rows: 5,
+          initialValue:
+            "Thanks for your payment! Since you're a transfer student, we need to verify before adding you to the GroupMe. Please email a screenshot of your Penn State campus change confirmation email to exec.psusasa@gmail.com. Once verified, we'll add you to the GroupMe.",
+        },
+        {
+          name: "transferPendingEmail",
+          title: "Transfer — Contact Email",
+          type: "string",
+          initialValue: "exec.psusasa@gmail.com",
+        },
+        {
+          name: "requiredError",
+          title: "Required-Field Error Message",
+          type: "string",
+          initialValue: "Please select your membership type.",
+        },
+      ],
+    }),
+    defineField({
       name: "stepLabels",
       title: "Step Indicator Labels",
       type: "object",

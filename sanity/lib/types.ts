@@ -160,8 +160,21 @@ export interface MembershipConfirmationCopy {
   };
 }
 
+export interface MembershipTypesCopy {
+  heading?: string;
+  regularLabel?: string;
+  transferLabel?: string;
+  transferNote?: string;
+  transferPriceCents?: number;
+  transferPendingTitle?: string;
+  transferPendingMessage?: string;
+  transferPendingEmail?: string;
+  requiredError?: string;
+}
+
 export interface MembershipFormCopy {
   priceCents?: number;
+  membershipTypes?: MembershipTypesCopy;
   stepLabels?: { step1?: string; step2?: string; step3?: string };
   step1?: {
     intro?: PortableTextBlock[];

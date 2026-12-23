@@ -4,13 +4,9 @@ import { sanityFetchSingle } from "../../../../sanity/lib/client";
 import { membershipFormCopyQuery } from "../../../../sanity/lib/queries";
 import type { MembershipFormCopy } from "../../../../sanity/lib/types";
 import { computeCardFee } from "@/lib/fees";
+import { isMembershipType, membershipBasePriceCents } from "@/lib/membershipPrice";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
-
-// One flat membership price for everyone — set in Studio (Membership Form
-// → Membership Price), with this as the last-resort fallback if Sanity is
-// ever unreachable.
-const FALLBACK_PRICE_CENTS = 3500;
 
 export async function POST(req: NextRequest) {
   try {
@@ -22,6 +18,7 @@ export async function POST(req: NextRequest) {
       psuEmail,
       phone,
       year,
+      membershipType,
       major,
       hometown,
       gender,
@@ -31,14 +28,19 @@ export async function POST(req: NextRequest) {
       instagram,
     } = body;
 
+    if (!isMembershipType(membershipType)) {
+      return NextResponse.json(
+        { error: "Invalid membership type. Please go back and select one." },
+        { status: 400 }
+      );
+    }
+
     const copy = await sanityFetchSingle<MembershipFormCopy>(
       membershipFormCopyQuery
     );
 
-    const baseAmount =
-      typeof copy?.priceCents === "number" && copy.priceCents >= 50
-        ? Math.round(copy.priceCents)
-        : FALLBACK_PRICE_CENTS;
+    // Re-derived server-side from Studio rather than trusting the client.
+    const baseAmount = membershipBasePriceCents(copy, membershipType);
 
     // Add a card-processing surcharge so SASA nets the full membership price.
     const { feeCents, totalCents: amount } = computeCardFee(baseAmount);
@@ -50,7 +52,10 @@ export async function POST(req: NextRequest) {
       psuEmail: String(psuEmail ?? "").slice(0, 500),
       phone: String(phone ?? "").slice(0, 500),
       year: String(year ?? "").slice(0, 500),
-      membershipTier: "Regular",
+      membershipType,
+      // Fixed strings, not the Studio labels: this lands in the Members
+      // table's "Membership Type" column.
+      membershipTier: membershipType === "transfer" ? "Transfer Student" : "Regular",
       amountPaidCents: String(amount),
       baseAmountCents: String(baseAmount),
       cardFeeCents: String(feeCents),

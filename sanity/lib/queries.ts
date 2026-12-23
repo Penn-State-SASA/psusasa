@@ -93,6 +93,13 @@ export const announcementsQuery = `*[_type == "announcement"] | order(publishedA
 
 export const membershipFormCopyQuery = `*[_id == "membershipFormCopy"][0] {
   priceCents,
+  membershipTypes{
+    heading,
+    regularLabel,
+    transferLabel, transferNote, transferPriceCents,
+    transferPendingTitle, transferPendingMessage, transferPendingEmail,
+    requiredError
+  },
   stepLabels{ step1, step2, step3 },
   step1{
     intro,

@@ -15,6 +15,7 @@ const applicant = {
   psuEmail: "abc123@psu.edu",
   phone: "+18145551234",
   year: "Junior",
+  membershipType: "regular",
   major: "Computer Science",
   hometown: "Pittsburgh",
   gender: "Female",
@@ -65,6 +66,47 @@ describe("POST /api/create-payment-intent", () => {
     await join();
     expect(paymentIntentsCreate.mock.calls[0][0].amount).toBe(computeCardFee(3500).totalCents);
   });
+
+  it("charges transfer students the Studio transfer price", async () => {
+    vi.mocked(sanityFetchSingle).mockResolvedValue({
+      priceCents: 3500,
+      membershipTypes: { transferPriceCents: 2500 },
+    });
+    await join({ membershipType: "transfer" });
+
+    const args = paymentIntentsCreate.mock.calls[0][0];
+    expect(args.amount).toBe(computeCardFee(2500).totalCents);
+    expect(args.metadata).toMatchObject({
+      membershipType: "transfer",
+      membershipTier: "Transfer Student",
+      baseAmountCents: "2500",
+    });
+  });
+
+  it("charges transfer students the regular price when no transfer price is set", async () => {
+    vi.mocked(sanityFetchSingle).mockResolvedValue({ priceCents: 4000 });
+    await join({ membershipType: "transfer" });
+    expect(paymentIntentsCreate.mock.calls[0][0].amount).toBe(computeCardFee(4000).totalCents);
+  });
+
+  it("ignores a transfer price set on a regular signup", async () => {
+    vi.mocked(sanityFetchSingle).mockResolvedValue({
+      priceCents: 3500,
+      membershipTypes: { transferPriceCents: 2500 },
+    });
+    await join();
+    expect(paymentIntentsCreate.mock.calls[0][0].amount).toBe(computeCardFee(3500).totalCents);
+  });
+
+  it.each([undefined, "", "returning", "new"])(
+    "rejects membership type %j without creating a payment",
+    async (membershipType) => {
+      vi.mocked(sanityFetchSingle).mockResolvedValue({ priceCents: 3500 });
+      const res = await join({ membershipType });
+      expect(res.status).toBe(400);
+      expect(paymentIntentsCreate).not.toHaveBeenCalled();
+    }
+  );
 
   it("tags the PaymentIntent as a membership with every form field", async () => {
     vi.mocked(sanityFetchSingle).mockResolvedValue({ priceCents: 3500 });

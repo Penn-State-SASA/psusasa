@@ -101,4 +101,20 @@ describe("sendMembershipConfirmationEmail", () => {
     await sendMembershipConfirmationEmail({ ...details, firstName: "  " });
     expect(send.mock.calls[0][0].text).toMatch(/^Hi,\n/);
   });
+
+  it("promises a GroupMe add to regular members", async () => {
+    send.mockResolvedValue({ data: { id: "email_1" }, error: null });
+    await sendMembershipConfirmationEmail(details);
+    const { text } = send.mock.calls[0][0];
+    expect(text).toContain("You'll be added to our GroupMe");
+    expect(text).not.toContain("campus change");
+  });
+
+  it("asks transfer students for campus change proof instead of promising a GroupMe add", async () => {
+    send.mockResolvedValue({ data: { id: "email_1" }, error: null });
+    await sendMembershipConfirmationEmail({ ...details, isTransfer: true });
+    const { text } = send.mock.calls[0][0];
+    expect(text).toContain("campus change confirmation email");
+    expect(text).not.toContain("You'll be added to our GroupMe");
+  });
 });

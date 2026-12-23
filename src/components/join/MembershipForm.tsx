@@ -21,6 +21,11 @@ import type { PortableTextBlock } from "@portabletext/types";
 import type { MembershipFormCopy } from "../../../sanity/lib/types";
 import { computeCardFee } from "@/lib/fees";
 import {
+  isMembershipType,
+  membershipBasePriceCents,
+  type MembershipType,
+} from "@/lib/membershipPrice";
+import {
   formatNationalNumber,
   NANP_COUNTRIES,
   nanpDigitLimit,
@@ -44,7 +49,17 @@ interface Step1 {
   psuEmail: string;
   phone: string;
   year: string;
+  membershipType: MembershipType | "";
 }
+
+const MEMBERSHIP_TYPES_FALLBACK = {
+  heading: "Membership Type",
+  regularLabel: "Regular Member",
+  transferLabel: "Transfer Student",
+  transferNote:
+    "Verification required: after paying, you'll need to email a screenshot of your Penn State campus change confirmation email before we can add you to the GroupMe.",
+  requiredError: "Please select your membership type.",
+};
 
 interface Step2 {
   major: string;
@@ -251,6 +266,9 @@ function reconcilePersisted(
     step1: {
       ...p.step1,
       year: opts.year.includes(p.step1.year) ? p.step1.year : "",
+      membershipType: isMembershipType(p.step1.membershipType)
+        ? p.step1.membershipType
+        : "",
     },
     step2: {
       ...p.step2,
@@ -363,6 +381,7 @@ export default function MembershipForm({ copy }: MembershipFormProps) {
       psuEmail: "",
       phone: "",
       year: "",
+      membershipType: "",
     }
   );
 
@@ -434,6 +453,10 @@ export default function MembershipForm({ copy }: MembershipFormProps) {
         delete next.year;
         changed = true;
       }
+      if (next.membershipType && isMembershipType(step1.membershipType)) {
+        delete next.membershipType;
+        changed = true;
+      }
 
       if (
         next.gender &&
@@ -483,7 +506,19 @@ export default function MembershipForm({ copy }: MembershipFormProps) {
     const s1 = copy?.step1;
     const s2 = copy?.step2;
     const s3 = copy?.step3;
+    const types = copy?.membershipTypes;
     return {
+      membershipTypes: {
+        heading: types?.heading ?? MEMBERSHIP_TYPES_FALLBACK.heading,
+        regularLabel:
+          types?.regularLabel ?? MEMBERSHIP_TYPES_FALLBACK.regularLabel,
+        transferLabel:
+          types?.transferLabel ?? MEMBERSHIP_TYPES_FALLBACK.transferLabel,
+        transferNote:
+          types?.transferNote ?? MEMBERSHIP_TYPES_FALLBACK.transferNote,
+        requiredError:
+          types?.requiredError ?? MEMBERSHIP_TYPES_FALLBACK.requiredError,
+      },
       stepIndicator: [
         stepLabels?.step1 ?? "Personal Info",
         stepLabels?.step2 ?? "Demographics",
@@ -560,7 +595,10 @@ export default function MembershipForm({ copy }: MembershipFormProps) {
     };
   }, [copy]);
 
-  const baseCents = copy?.priceCents ?? 3500;
+  const regularCents = membershipBasePriceCents(copy, "regular");
+  const transferCents = membershipBasePriceCents(copy, "transfer");
+  const baseCents =
+    step1.membershipType === "transfer" ? transferCents : regularCents;
   const fee = computeCardFee(baseCents);
   const priceDisplay = formatPrice(baseCents);
   const feeDisplay = formatPrice(fee.feeCents);
@@ -579,6 +617,7 @@ export default function MembershipForm({ copy }: MembershipFormProps) {
       return false;
     }
     if (!step1.year) return false;
+    if (!isMembershipType(step1.membershipType)) return false;
     return true;
   }, [step1, phoneCountry]);
 
@@ -605,6 +644,10 @@ export default function MembershipForm({ copy }: MembershipFormProps) {
 
     if (!step1.year) {
       next.year = t.step1.yearRequired;
+    }
+
+    if (!isMembershipType(step1.membershipType)) {
+      next.membershipType = t.membershipTypes.requiredError;
     }
 
     setErrors(next);
@@ -678,6 +721,7 @@ export default function MembershipForm({ copy }: MembershipFormProps) {
       psuEmail: step1.psuEmail,
       phone: `+${getCountryCallingCode(phoneCountry)}${step1.phone}`,
       year: step1.year,
+      membershipType: step1.membershipType,
       major: step2.major,
       hometown: step2.hometown,
       gender: resolveSingle(step2.gender),
@@ -983,6 +1027,65 @@ export default function MembershipForm({ copy }: MembershipFormProps) {
               </div>
               {errors.year && (
                 <p className="mt-1 text-xs text-red-500">{errors.year}</p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-sasa-red-900 mb-2">
+                {t.membershipTypes.heading} <span className="text-red-500">*</span>
+              </label>
+              <div className="space-y-2">
+                {(
+                  [
+                    {
+                      value: "regular" as const,
+                      label: t.membershipTypes.regularLabel,
+                      priceCents: regularCents,
+                    },
+                    {
+                      value: "transfer" as const,
+                      label: t.membershipTypes.transferLabel,
+                      priceCents: transferCents,
+                    },
+                  ]
+                ).map((option) => (
+                  <label
+                    key={option.value}
+                    className={`flex items-start gap-3 rounded border px-3 py-2 cursor-pointer transition-colors ${
+                      step1.membershipType === option.value
+                        ? "border-sasa-red-900 bg-sasa-red-900/5"
+                        : "border-gray-300 hover:border-sasa-red-900/40"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="membershipType"
+                      value={option.value}
+                      checked={step1.membershipType === option.value}
+                      onChange={() =>
+                        setStep1((p) => ({
+                          ...p,
+                          membershipType: option.value,
+                        }))
+                      }
+                      className="mt-1 accent-sasa-red-900"
+                    />
+                    <span className="flex-1 text-sm">{option.label}</span>
+                    <span className="text-sm font-semibold text-sasa-gold-600">
+                      {formatPrice(option.priceCents)}
+                    </span>
+                  </label>
+                ))}
+              </div>
+              {step1.membershipType === "transfer" && (
+                <p className="mt-2 rounded border border-sasa-gold-400/60 bg-sasa-gold-400/10 px-3 py-2 text-xs leading-relaxed text-sasa-neutral-500">
+                  {t.membershipTypes.transferNote}
+                </p>
+              )}
+              {errors.membershipType && (
+                <p className="mt-1 text-xs text-red-500">
+                  {errors.membershipType}
+                </p>
               )}
             </div>
           </div>
