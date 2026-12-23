@@ -128,21 +128,28 @@ export async function POST(req: NextRequest) {
         // /join/return page both fulfill this signup, and `inserted` is
         // false for whichever one loses the race — so the member is
         // welcomed exactly once.
+        const isTransfer = metadata.membershipType === "transfer";
+
         if (inserted) {
           await sendMembershipConfirmationEmail({
             psuEmail: metadata.psuEmail ?? "",
             firstName: metadata.firstName ?? "",
             amountPaidCents: paymentIntent.amount,
+            isTransfer,
           });
         }
 
-        // GroupMe failure must not block the 200 response — it self-handles
-        // errors by emailing the admin. Kept outside the email's control
-        // flow so neither one failing can skip the other.
-        try {
-          await addMemberToGroupMe(metadata, paymentIntent.id);
-        } catch (err) {
-          console.error("GroupMe add threw unexpectedly:", err);
+        // Transfer students are added to GroupMe manually after a board
+        // member verifies their campus change proof email — skip the auto-add.
+        if (!isTransfer) {
+          // GroupMe failure must not block the 200 response — it self-handles
+          // errors by emailing the admin. Kept outside the email's control
+          // flow so neither one failing can skip the other.
+          try {
+            await addMemberToGroupMe(metadata, paymentIntent.id);
+          } catch (err) {
+            console.error("GroupMe add threw unexpectedly:", err);
+          }
         }
       } else {
         // Both branches above match their tag positively, and anything

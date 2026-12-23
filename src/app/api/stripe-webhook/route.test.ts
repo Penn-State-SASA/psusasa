@@ -174,8 +174,22 @@ describe("POST /api/stripe-webhook — membership payments", () => {
       psuEmail: "abc123@psu.edu",
       firstName: "Asha",
       amountPaidCents: 3635,
+      isTransfer: false,
     });
     expect(addMemberToGroupMe).toHaveBeenCalledWith(membershipMetadata, "pi_123");
+  });
+
+  it("records and emails a transfer student but leaves the GroupMe add to the board", async () => {
+    // Transfer students are added by hand once their campus change proof
+    // is verified.
+    const transferMetadata = { ...membershipMetadata, membershipType: "transfer" };
+    const res = await POST(signed(paymentSucceeded(transferMetadata, 3635)));
+    expect(res.status).toBe(200);
+    expect(appendMemberToAirtable).toHaveBeenCalledWith(transferMetadata, "pi_123");
+    expect(sendMembershipConfirmationEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ isTransfer: true })
+    );
+    expect(addMemberToGroupMe).not.toHaveBeenCalled();
   });
 
   it("doesn't email again when /join/return already recorded the signup", async () => {

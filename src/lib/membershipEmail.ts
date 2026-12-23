@@ -6,6 +6,8 @@ interface MembershipConfirmationDetails {
   psuEmail: string;
   firstName: string;
   amountPaidCents: number;
+  /** Transfer students aren't auto-added to GroupMe until they're verified. */
+  isTransfer?: boolean;
 }
 
 // The welcome email goes out from exactly one of the two fulfillment paths
@@ -80,7 +82,14 @@ export async function sendMembershipConfirmationEmail(
         `Amount paid: ${formatPrice(details.amountPaidCents)}`,
         "",
         "What's next:",
-        "- You'll be added to our GroupMe, where everything gets announced first",
+        ...(details.isTransfer
+          ? [
+              "- Since you're a transfer student, please email a screenshot of your",
+              "  Penn State campus change confirmation email to exec.psusasa@gmail.com.",
+              "  Once we've verified it, we'll add you to our GroupMe, where",
+              "  everything gets announced first",
+            ]
+          : ["- You'll be added to our GroupMe, where everything gets announced first"]),
         "- Follow us on Instagram: https://instagram.com/psusasa",
         "- Members get discounted (sometimes free) tickets to our events —",
         "  use this same PSU email at checkout and the discount applies itself",

@@ -57,8 +57,24 @@ describe("join return page", () => {
       psuEmail: "abc123@psu.edu",
       firstName: "Asha",
       amountPaidCents: 3635,
+      isTransfer: false,
     });
     expect(html).toContain("officially a SASA member");
+  });
+
+  it("shows transfer students the pending-approval screen instead of the welcome", async () => {
+    paymentIntentsRetrieve.mockResolvedValue(
+      paymentIntent({ metadata: { ...membershipMetadata, membershipType: "transfer" } })
+    );
+    const html = await visit();
+    expect(appendMemberToAirtable).toHaveBeenCalled();
+    expect(sendMembershipConfirmationEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ isTransfer: true })
+    );
+    expect(html).toContain("Request Pending Approval");
+    expect(html).toContain("campus change confirmation email");
+    expect(html).toContain("mailto:exec.psusasa@gmail.com");
+    expect(html).not.toContain("officially a SASA member");
   });
 
   it("doesn't email again when the webhook already recorded the signup", async () => {
